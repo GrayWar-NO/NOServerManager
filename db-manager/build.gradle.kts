@@ -16,7 +16,7 @@ application{
     mainClass.set("com.graywar.noServerManager.dbManager.CentralServerKt")
 }
 
-val exposedVersion = "1.3.1"
+val exposedVersion = "1.3.2"
 
 dependencies {
     implementation(kotlin("stdlib"))
@@ -41,12 +41,9 @@ dependencies {
     implementation("org.jetbrains.exposed:exposed-migration-core:$exposedVersion")
     implementation("org.jetbrains.exposed:exposed-migration-jdbc:$exposedVersion") // Use exposed-migration-r2dbc if using R2DBC
     
-    implementation("org.postgresql:postgresql:42.7.14")
+    implementation("org.postgresql:postgresql:42.7.15")
 
     implementation("org.knowm.xchart:xchart:3.8.6")
-
-    implementation("com.fasterxml.jackson.core:jackson-core:2.22.3") // Needed by ktor, but autoimport has vulnerability.
-
 }
 
 kordEx {

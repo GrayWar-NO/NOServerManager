@@ -13,13 +13,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.apache.logging.log4j.LogManager
 import java.io.File
 import kotlin.time.Duration.Companion.minutes
 
 data class HostConfig(val port: Int, val db: DataBaseConfig, val discord: DiscordConfig)
-
 
 class CentralServer {
     private val logger = LogManager.getLogger(CentralServer::class.java)
@@ -55,7 +53,7 @@ class CentralServer {
         .build()
 
 
-    fun start() = runBlocking {
+    suspend fun start(){
         server.start()
         if (config.discord.enable){
             discord.start()
@@ -86,4 +84,4 @@ class CentralServer {
 
 }
 
-fun main() = CentralServer().start()
+suspend fun main() = CentralServer().start()

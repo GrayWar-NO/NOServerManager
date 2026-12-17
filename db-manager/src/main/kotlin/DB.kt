@@ -28,6 +28,7 @@ data class DataBaseConfig(
         "SFB-81 Darkreach",
         "Alkyon AB-4",
         "VT-7 Vagrant",
+        "C-75 Mercator"
     )
 )
 
