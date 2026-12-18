@@ -16,12 +16,12 @@ application{
     mainClass.set("com.graywar.noServerManager.dbManager.CentralServerKt")
 }
 
-val exposedVersion = "1.3.2"
+val exposedVersion = "1.6.2"
 
 dependencies {
     implementation(kotlin("stdlib"))
     implementation(project(":proto"))
-    implementation("org.apache.logging.log4j:log4j-slf4j2-impl:2.23.1")
+    implementation("org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1")
     implementation("org.apache.logging.log4j:log4j-core:2.25.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
 
