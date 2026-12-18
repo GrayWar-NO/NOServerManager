@@ -3,6 +3,7 @@ package com.graywar.noServerManager.dbManager.Discord
 import com.graywar.noServerManager.dbManager.DB
 import com.graywar.noServerManager.proto.ChatLog
 import com.graywar.noServerManager.proto.JoinLeaveLog
+import com.graywar.noServerManager.proto.KickLog
 import com.graywar.noServerManager.proto.MissionStatus
 import dev.kord.core.event.message.MessageCreateEvent
 import dev.kordex.core.extensions.Extension
@@ -22,6 +23,7 @@ class ChatMessagesExtension(
 
     suspend fun sendEvent(message: LoggedServerEvent) {
         when (message) {
+            is LoggedServerEvent.KickEvent -> sendKick(message.event)
             is LoggedServerEvent.ChatEvent -> sendChatMessage(message.event)
             is LoggedServerEvent.MissionEvent -> sendMissionChange(message.event)
             is LoggedServerEvent.PlayerEvent -> sendPlayerJoinLeave(message.event)
@@ -52,6 +54,11 @@ class ChatMessagesExtension(
                 content = public.format(argMap)
             )
         }
+    }
+
+    suspend fun sendKick(message: KickLog) {
+        val steamID = message.steamID.toULong()
+        privateMessageWebhook.send("${db.getLastPlayerName(steamID)}(${steamID}) got kicked for ${message.reason}")
     }
 
     suspend fun sendPlayerJoinLeave(message: JoinLeaveLog) {

@@ -182,6 +182,7 @@ sealed interface LoggedServerEvent {
     data class ChatEvent(val event: ChatLog) : LoggedServerEvent
     data class MissionEvent(val event: MissionStatus) : LoggedServerEvent
     data class PlayerEvent(val event: JoinLeaveLog) : LoggedServerEvent
+    data class KickEvent(val event: KickLog) : LoggedServerEvent
 }
 
 

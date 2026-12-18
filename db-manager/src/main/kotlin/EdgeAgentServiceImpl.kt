@@ -11,6 +11,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.onCompletion
@@ -175,8 +177,21 @@ class EdgeAgentServiceImpl(private val db: DB) : EdgeAgentServiceGrpcKt.EdgeAgen
 
     override suspend fun sendKick(request: KickLog): Ack {
         try {
+
             db.addKick(request.steamID.toULong(), request.reason, request.time)
+            val source = AgentIdInterceptor.AGENT_ID_CTX_KEY.get()
+            val serverID = db.getOrCreateServerIdFromName(source)
+
+            discordEventsCallback?.invoke(
+                CallbackEvent.ServerEvent(
+                    LoggedServerEvent.KickEvent(request),
+                    serverID
+                )
+            )
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             e.printStackTrace()
             return Ack.newBuilder().setOk(false).build()
         }
