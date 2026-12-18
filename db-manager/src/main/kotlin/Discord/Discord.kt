@@ -34,7 +34,8 @@ data class StatusConfig(
     val channel: ULong,
     val statusTimeoutSeconds: Int = 300,
     val updateRateSeconds: Int = 60,
-    val excludedServers: List<Int>
+    val excludedServers: List<Int>? = null,
+    val serverOrder: List<Int>? = null
 )
 
 

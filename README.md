@@ -13,6 +13,10 @@ guaranteed in that case.
 This part of config is relatively self-explanatory. Make sure to match this with whatever you put in the docker compose
 if you use that.
 
+The two `excludedServers` and `serverOrder` are not mandatory. By default, all servers in the database are listed by
+order of their IDs. `serverOrder` has priority over `excludedServers`. When `serverOrder` is set, it defines the order
+of the servers in the status list. When only `excludedServers` is set, all servers except the ones whose id are in the list will be displayed, still in order of their database IDs.
+
 The last entry in the provided config, `aircraft`, can be omitted if you're only running vanilla servers. For modded,
 you should add the chat names of your modded planes to the default provided value list.
 

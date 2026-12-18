@@ -30,11 +30,20 @@ class Status(
     override val name: String = "Server status"
     val channelID = Snowflake(config.channel)
 
-    val servers = allServers.asSequence()
-        .filter { (key, _) -> key !in config.excludedServers }
-        .sortedBy { (key, _) -> key }
-        .map { (_, value) -> value }
-        .toList()
+    val servers = if (config.serverOrder != null) {
+        config.serverOrder.mapNotNull { allServers[it] }
+    } else if (config.excludedServers != null) {
+        allServers.asSequence()
+            .filter { (key, _) -> key !in config.excludedServers }
+            .sortedBy { (key, _) -> key }
+            .map { (_, value) -> value }
+            .toList()
+    } else {
+        allServers.asSequence()
+            .sortedBy { (key, _) -> key }
+            .map { (_, value) -> value }
+            .toList()
+    }
 
     var message: Message? = null
 
@@ -51,7 +60,7 @@ class Status(
                     update()
                 } catch (e: CancellationException) {
                     throw e
-                }catch (e: Exception) {
+                } catch (e: Exception) {
                     e.printStackTrace()
                 }
             }
