@@ -10,6 +10,7 @@ import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder
 import io.grpc.netty.shaded.io.netty.handler.ssl.ClientAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -32,6 +33,8 @@ class CentralServer {
     private val edgeAgent = EdgeAgentServiceImpl(db)
 
     private val discord = Discord(config.discord, db, edgeAgent)
+
+    private var endingBansCoroutine: Job? = null
 
     private val server = NettyServerBuilder
         .forPort(config.port)
@@ -60,15 +63,16 @@ class CentralServer {
             edgeAgent.setEventCallback(discord::sendCallbackEvent)
             edgeAgent.setPermissionBreakdownGetter(discord.modListExt::get)
         }
-        manageEndingBans()
+        endingBansCoroutine = manageEndingBans()
         logger.info("[Central] gRPC server started on {}", config.port)
         server.awaitTermination()
     }
 
-    @Suppress("unused")
     fun stop() {
         server.shutdownNow()!!
         discord.stop()
+        endingBansCoroutine?.cancel()
+        endingBansCoroutine = null
     }
 
     private fun manageEndingBans() = CoroutineScope(Dispatchers.Default).launch {
@@ -84,4 +88,10 @@ class CentralServer {
 
 }
 
-suspend fun main() = CentralServer().start()
+suspend fun main() {
+    val centralServer = CentralServer()
+    Runtime.getRuntime().addShutdownHook(
+        Thread({ centralServer.stop() }, "central-server-shutdown")
+    )
+    centralServer.start()
+}
