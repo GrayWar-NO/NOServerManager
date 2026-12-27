@@ -1,6 +1,7 @@
 package com.graywar.noServerManager.dbManager.Discord
 
 import com.graywar.noServerManager.dbManager.DB
+import com.graywar.noServerManager.proto.ChatBack
 import com.graywar.noServerManager.proto.ChatLog
 import com.graywar.noServerManager.proto.JoinLeaveLog
 import com.graywar.noServerManager.proto.KickLog
@@ -8,29 +9,30 @@ import com.graywar.noServerManager.proto.MissionStatus
 import dev.kord.core.event.message.MessageCreateEvent
 import dev.kordex.core.extensions.Extension
 import dev.kordex.core.extensions.event
+import kotlinx.coroutines.channels.SendChannel
 
 class ChatMessagesExtension(
-    index: Int,
-    val serverConfig: ServerConfig,
+    val serverConfigs: List<ServerConfig>,
     val formatConfig: ChatMessageFormatConfig,
+    val discordMessageFlows: Map<Int, SendChannel<ChatBack>>,
     val db: DB,
-    val cb: suspend (username: String, content: String) -> Unit
 ) : Extension() {
-    override val name: String = "batch-chat-messages-$index"
+    override val name: String = "batch-chat-messages"
 
-    private lateinit var publicMessageWebhook: WebhookSender
-    private lateinit var privateMessageWebhook: WebhookSender
+    private lateinit var publicMessageWebhooks: List<WebhookSender>
+    private lateinit var privateMessageWebhooks: List<WebhookSender>
 
-    suspend fun sendEvent(message: LoggedServerEvent) {
+    suspend fun sendEvent(index: Int, message: LoggedServerEvent) {
+        val i = index - 1
         when (message) {
-            is LoggedServerEvent.KickEvent -> sendKick(message.event)
-            is LoggedServerEvent.ChatEvent -> sendChatMessage(message.event)
-            is LoggedServerEvent.MissionEvent -> sendMissionChange(message.event)
-            is LoggedServerEvent.PlayerEvent -> sendPlayerJoinLeave(message.event)
+            is LoggedServerEvent.KickEvent -> sendKick(i, message.event)
+            is LoggedServerEvent.ChatEvent -> sendChatMessage(i, message.event)
+            is LoggedServerEvent.MissionEvent -> sendMissionChange(i, message.event)
+            is LoggedServerEvent.PlayerEvent -> sendPlayerJoinLeave(i, message.event)
         }
     }
 
-    suspend fun sendChatMessage(message: ChatLog) {
+    private suspend fun sendChatMessage(i: Int, message: ChatLog) {
         val config = formatConfig.chatMessageFormat
         val steamID = message.senderSteamID.toULong()
         val userName = db.getLastPlayerName(steamID)
@@ -44,24 +46,24 @@ class ChatMessagesExtension(
             "steamID" to steamID.toString(),
         )
 
-        privateMessageWebhook.send(
+        privateMessageWebhooks[i].send(
             username = "$userName in ${message.messageChannel} chat",
             content = private.format(argMap)
         )
         if (message.messageChannel == "all") {
-            publicMessageWebhook.send(
+            publicMessageWebhooks[i].send(
                 username = userName,
                 content = public.format(argMap)
             )
         }
     }
 
-    suspend fun sendKick(message: KickLog) {
+    private suspend fun sendKick(i: Int, message: KickLog) {
         val steamID = message.steamID.toULong()
-        privateMessageWebhook.send("${db.getLastPlayerName(steamID)}(${steamID}) got kicked for ${message.reason}")
+        privateMessageWebhooks[i].send("${db.getLastPlayerName(steamID)}(${steamID}) got kicked for ${message.reason}")
     }
 
-    suspend fun sendPlayerJoinLeave(message: JoinLeaveLog) {
+    private suspend fun sendPlayerJoinLeave(i: Int, message: JoinLeaveLog) {
         val config = formatConfig.joinLeaveFormat
         val public = TemplateString(
             LogFormat(
@@ -88,11 +90,11 @@ class ChatMessagesExtension(
             argMap["score"] = message.score.toString()
         }
 
-        privateMessageWebhook.send(private.format(argMap))
-        publicMessageWebhook.send(public.format(argMap))
+        privateMessageWebhooks[i].send(private.format(argMap))
+        publicMessageWebhooks[i].send(public.format(argMap))
     }
 
-    suspend fun sendMissionChange(message: MissionStatus) {
+    private suspend fun sendMissionChange(i: Int, message: MissionStatus) {
         val config = formatConfig.missionChangeFormat
         val public = TemplateString(
             LogFormat(
@@ -112,23 +114,31 @@ class ChatMessagesExtension(
 
         val argMap = if (message.hasMissionName()) mapOf("missionName" to message.missionName) else emptyMap()
 
-        privateMessageWebhook.send(private.format(argMap))
-        publicMessageWebhook.send(public.format(argMap))
+        privateMessageWebhooks[i].send(private.format(argMap))
+        publicMessageWebhooks[i].send(public.format(argMap))
     }
 
     override suspend fun setup() {
-        publicMessageWebhook = WebhookSender(kord, serverConfig.publicChat, "Message forwarder")
-        privateMessageWebhook = WebhookSender(kord, serverConfig.privateChat, "Message forwarder")
+        publicMessageWebhooks =
+            serverConfigs.map { WebhookSender(kord, it.publicChat, "Message forwarder") }
+        privateMessageWebhooks = serverConfigs.map {
+            WebhookSender(kord, it.privateChat, "Message forwarder")
+        }
+
+        val channelIds = publicMessageWebhooks.map { it.webhook.channelId }
 
         event<MessageCreateEvent> {
             check {
-                if (event.message.channelId == publicMessageWebhook.webhook.channelId &&
-                    !(event.message.author?.isBot ?: true) &&
-                    event.member != null
+                if (!(event.message.author?.isBot ?: true) &&
+                    event.member != null &&
+                    channelIds.contains(event.message.channelId)
                 ) pass() else fail()
             }
             action {
-                cb(event.member!!.effectiveName, event.message.content)
+                discordMessageFlows[channelIds.indexOf(event.message.channelId)+1]?.trySend(
+                    ChatBack.newBuilder().setSenderName(event.member!!.effectiveName).setMessage(event.message.content)
+                        .build()
+                )
             }
         }
     }

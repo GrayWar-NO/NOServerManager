@@ -6,7 +6,7 @@ import com.graywar.noServerManager.proto.*
 import dev.kord.common.entity.Snowflake
 import dev.kord.gateway.Intent
 import dev.kord.gateway.PrivilegedIntent
-import dev.kordex.core.builders.ExtensibleBotBuilder
+import dev.kordex.core.ExtensibleBot
 import io.ktor.client.*
 import io.ktor.client.plugins.*
 import kotlinx.coroutines.*
@@ -61,21 +61,22 @@ class Discord(
 ) {
     private val logger = LogManager.getLogger()
 
+    private var bot: ExtensibleBot? = null
+
     private var botJob: Job? = null
-    private lateinit var serverMessageExtensions: List<ChatMessagesExtension>
-    internal lateinit var teamKillExt: TeamKillExtension
-    internal lateinit var linkExt: LinkMeExtension
-    internal lateinit var modListExt: ModListExtension
-    internal lateinit var banWebhookExt: BanLogExt
+    private val chatMessagesExtension: ChatMessagesExtension? get() = bot?.findExtension<ChatMessagesExtension>()
+    internal val teamKillExt: TeamKillExtension? get() = bot?.findExtension<TeamKillExtension>()
+    internal val linkExt: LinkMeExtension? get() = bot?.findExtension<LinkMeExtension>()
+    internal val modListExt: ModListExtension? get() = bot?.findExtension<ModListExtension>()
+    internal val banWebhookExt: BanLogExt? get() = bot?.findExtension<BanLogExt>()
 
     private val adminRole = Snowflake(config.adminRole)
     private val moderatorRole = Snowflake(config.moderatorRole)
 
-
     suspend fun start() {
         val guildID = Snowflake(config.guildID)
 
-        val bot = ExtensibleBotBuilder().apply {
+        bot = ExtensibleBot(config.token) {
             kord {
                 intents {
                     +Intent.GuildMessages
@@ -93,14 +94,13 @@ class Discord(
                 }
             }
             extensions {
-                config.serverWebhooks.forEachIndexed { index, serverConfig ->
-                    add {
-                        ChatMessagesExtension(index, serverConfig, config.chatMessages, db) { username, content ->
-                            cbEdgeAgent.discordMessageFlows[index + 1]?.trySend(
-                                ChatBack.newBuilder().setSenderName(username).setMessage(content).build()
-                            )
-                        }
-                    }
+                add {
+                    ChatMessagesExtension(
+                        config.serverWebhooks,
+                        config.chatMessages,
+                        cbEdgeAgent.discordMessageFlows,
+                        db
+                    )
                 }
                 add {
                     TeamKillExtension(
@@ -118,23 +118,12 @@ class Discord(
                 add { ModListExtension(guildID, moderatorRole, adminRole, db) }
                 add { BanLogExt(config.banWebhook, db) }
             }
-            hooks {
-                afterExtensionsAdded {
-                    serverMessageExtensions = List(config.serverWebhooks.size) { i ->
-                        extensions["batch-chat-messages-$i"]!! as ChatMessagesExtension
-                    }
-                    linkExt = findExtension<LinkMeExtension>()!!
-                    teamKillExt = findExtension<TeamKillExtension>()!!
-                    banWebhookExt = findExtension<BanLogExt>()!!
-                    modListExt = findExtension<ModListExtension>()!!
-                }
-            }
-        }.build(config.token)
+        }
 
         botJob = scope.launch(CoroutineName("Kordex-Bot-Main")) {
             while (isActive) {
                 try {
-                    bot.start()
+                    bot!!.start()
                 } catch (e: Exception) {
                     logger.error("[Discord] Bot crashed", e)
                 }
@@ -150,18 +139,18 @@ class Discord(
 
     suspend fun sendCallbackEvent(message: CallbackEvent) {
         when (message) {
-            is CallbackEvent.BanEvent -> banWebhookExt.log(message.event, message.source)
-            is CallbackEvent.LinkEvent -> linkExt.newLink(message.event)
-            is CallbackEvent.ReportEvent -> teamKillExt.sendReport(message.event, message.source)
+            is CallbackEvent.BanEvent -> banWebhookExt?.log(message.event, message.source)
+            is CallbackEvent.LinkEvent -> linkExt?.newLink(message.event)
+            is CallbackEvent.ReportEvent -> teamKillExt?.sendReport(message.event, message.source)
             is CallbackEvent.ServerEvent -> sendLoggedEvent(message.event, message.serverID)
-            is CallbackEvent.TeamKillEvent -> teamKillExt.sendTeamKill(
+            is CallbackEvent.TeamKillEvent -> teamKillExt?.sendTeamKill(
                 message.event.first, message.event.second, message.event.third, message.source
             )
         }
     }
 
     suspend fun sendLoggedEvent(message: LoggedServerEvent, server: Int) {
-        serverMessageExtensions[server - 1].sendEvent(message)
+        chatMessagesExtension?.sendEvent(server, message)
     }
 
 }
