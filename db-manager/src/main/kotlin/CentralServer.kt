@@ -61,7 +61,7 @@ class CentralServer {
         if (config.discord.enable){
             discord.start()
             edgeAgent.setEventCallback(discord::sendCallbackEvent)
-            edgeAgent.setPermissionBreakdownGetter(discord.modListExt::get)
+            edgeAgent.setPermissionBreakdownGetter(discord.modListExt!!::get)
         }
         endingBansCoroutine = manageEndingBans()
         logger.info("[Central] gRPC server started on {}", config.port)

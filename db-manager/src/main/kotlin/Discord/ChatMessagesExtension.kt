@@ -6,7 +6,6 @@ import com.graywar.noServerManager.proto.ChatLog
 import com.graywar.noServerManager.proto.JoinLeaveLog
 import com.graywar.noServerManager.proto.KickLog
 import com.graywar.noServerManager.proto.MissionStatus
-import dev.kord.core.event.Event
 import dev.kord.core.event.message.MessageCreateEvent
 import dev.kordex.core.extensions.Extension
 import dev.kordex.core.extensions.event
