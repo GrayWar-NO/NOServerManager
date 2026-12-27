@@ -135,7 +135,6 @@ class Status(
 
     override suspend fun unload() {
         message?.delete()
-        super.unload()
     }
 
 }
