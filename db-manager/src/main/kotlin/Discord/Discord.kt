@@ -62,11 +62,11 @@ class Discord(
     private val logger = LogManager.getLogger()
 
     private var botJob: Job? = null
-    private lateinit var serverMessageExtensions: List<ChatMessagesExtension>
     internal lateinit var teamKillExt: TeamKillExtension
     internal lateinit var linkExt: LinkMeExtension
     internal lateinit var modListExt: ModListExtension
     internal lateinit var banWebhookExt: BanLogExt
+    private val chatMessagesExtension: ChatMessagesExtension? get() = bot?.findExtension<ChatMessagesExtension>()
 
     private val adminRole = Snowflake(config.adminRole)
     private val moderatorRole = Snowflake(config.moderatorRole)
@@ -93,14 +93,13 @@ class Discord(
                 }
             }
             extensions {
-                config.serverWebhooks.forEachIndexed { index, serverConfig ->
-                    add {
-                        ChatMessagesExtension(index, serverConfig, config.chatMessages, db) { username, content ->
-                            cbEdgeAgent.discordMessageFlows[index + 1]?.trySend(
-                                ChatBack.newBuilder().setSenderName(username).setMessage(content).build()
-                            )
-                        }
-                    }
+                add {
+                    ChatMessagesExtension(
+                        config.serverWebhooks,
+                        config.chatMessages,
+                        cbEdgeAgent.discordMessageFlows,
+                        db
+                    )
                 }
                 add {
                     TeamKillExtension(
@@ -120,9 +119,6 @@ class Discord(
             }
             hooks {
                 afterExtensionsAdded {
-                    serverMessageExtensions = List(config.serverWebhooks.size) { i ->
-                        extensions["batch-chat-messages-$i"]!! as ChatMessagesExtension
-                    }
                     linkExt = findExtension<LinkMeExtension>()!!
                     teamKillExt = findExtension<TeamKillExtension>()!!
                     banWebhookExt = findExtension<BanLogExt>()!!
@@ -161,7 +157,7 @@ class Discord(
     }
 
     suspend fun sendLoggedEvent(message: LoggedServerEvent, server: Int) {
-        serverMessageExtensions[server - 1].sendEvent(message)
+        chatMessagesExtension?.sendEvent(server, message)
     }
 
 }
