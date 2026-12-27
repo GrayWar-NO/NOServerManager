@@ -135,13 +135,11 @@ class ChatMessagesExtension(
                 ) pass() else fail()
             }
             action {
-                discordMessageFlows[channelIds.indexOf(event.message.channelId)]?.trySend(
+                discordMessageFlows[channelIds.indexOf(event.message.channelId)+1]?.trySend(
                     ChatBack.newBuilder().setSenderName(event.member!!.effectiveName).setMessage(event.message.content)
                         .build()
                 )
             }
         }
-
-        println("BREAKPOINT HERE")
     }
 }
