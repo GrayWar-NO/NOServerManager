@@ -65,7 +65,6 @@ class CentralServer {
         }
         endingBansCoroutine = manageEndingBans()
         logger.info("[Central] gRPC server started on {}", config.port)
-        server.awaitTermination()
     }
 
     fun stop() {

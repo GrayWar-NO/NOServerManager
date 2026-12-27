@@ -67,7 +67,7 @@ class Discord(
     private val chatMessagesExtension: ChatMessagesExtension? get() = bot?.findExtension<ChatMessagesExtension>()
     internal val teamKillExt: TeamKillExtension? get() = bot?.findExtension<TeamKillExtension>()
     internal val linkExt: LinkMeExtension? get() = bot?.findExtension<LinkMeExtension>()
-    internal val modListExt: ModListExtension? = bot?.findExtension<ModListExtension>()
+    internal val modListExt: ModListExtension? get() = bot?.findExtension<ModListExtension>()
     internal val banWebhookExt: BanLogExt? get() = bot?.findExtension<BanLogExt>()
 
     private val adminRole = Snowflake(config.adminRole)
