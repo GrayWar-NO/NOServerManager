@@ -11,6 +11,9 @@ import dev.kordex.core.extensions.Extension
 import dev.kordex.core.extensions.ephemeralSlashCommand
 import dev.kordex.i18n.Key
 import io.ktor.utils.io.CancellationException
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.apache.logging.log4j.LogManager
@@ -65,7 +68,9 @@ class LinkMeExtension(val db: DB, val linkedRole: Snowflake, val linkedGuild: Sn
                 }
             }
         }
-        initLinkedRoles()
+        CoroutineScope(Dispatchers.Default + CoroutineName("Role initializer")).launch {
+            initLinkedRoles()
+        }
     }
 
     fun newLink(link: LinkUser) {
