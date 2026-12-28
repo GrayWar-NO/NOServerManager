@@ -83,10 +83,10 @@ class LinkMeExtension(val db: DB, val linkedRole: Snowflake, val linkedGuild: Sn
             val guild = kord.getGuild(linkedGuild)
             val member = guild.getMember(userId)
             member.addRole(linkedRole)
-        } catch (e: EntityNotFoundException) {
-            logger.warn("Could not add linked role to user {}", userId.value, e)
-        } catch (_: CancellationException) {
-            return
+        } catch (_: EntityNotFoundException) {
+            logger.warn("Could not add linked role to user {}", userId.value)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
         }
     }
